@@ -1,0 +1,33 @@
+const paths = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
+  notes: '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 8h6m-6 4h6m-6 4h3"/>',
+  school: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c3 3 9 3 12 0v-5m4-2v6"/>',
+  edit: '<path d="M4 7h16M4 17h16"/><circle fill="white" cx="9" cy="7" r="2.5"/><circle fill="white" cx="15" cy="17" r="2.5"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  user: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
+  home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Zm6 11v-7h6v7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  left: '<path d="m14 6-6 6 6 6"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  up: '<path d="m6 14 6-6 6 6"/>',
+  down: '<path d="m6 10 6 6 6-6"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  todo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m7.5 12 3 3 6-6"/>',
+  water: '<path d="M12 2.8c2 3.4 6.5 7.9 6.5 12.2a6.5 6.5 0 0 1-13 0C5.5 10.7 10 6.2 12 2.8Z"/>',
+  meal: '<path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12-18c-3 2-4 5-4 9h4m0-9v18"/>',
+  book: '<path d="M12 6c-2.5-2-6-2.5-9-1.5v14c3-1 6.5-.5 9 1.5 2.5-2 6-2.5 9-1.5v-14c-3-1-6.5-.5-9 1.5Zm0 0v14"/>',
+  journal: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5m-9 2 2.5-.5 7-7-2-2-7 7-.5 2.5Z"/>',
+  fitness: '<path d="M4 8v8m3-11v14m10-14v14m3-11v8M7 12h10M2 12h2m16 0h2"/>',
+  wallet: '<path d="M19 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14v8a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7m17 5h-5a2 2 0 0 0 0 4h5m-5-2h.01"/>',
+  paw: '<ellipse cx="5" cy="10" rx="2" ry="2.7" transform="rotate(-20 5 10)"/><ellipse cx="9.5" cy="6.5" rx="2" ry="2.7"/><ellipse cx="14.5" cy="6.5" rx="2" ry="2.7"/><ellipse cx="19" cy="10" rx="2" ry="2.7" transform="rotate(20 19 10)"/><path d="M15 19c2 1 4-1 3-3-1-2-3-4-6-4s-5 2-6 4c-1 2 1 4 3 3 2-1 4-1 6 0Z"/>',
+  spark: '<path d="M12 2.5c.8 6.5 3 8.7 9.5 9.5-6.5.8-8.7 3-9.5 9.5-.8-6.5-3-8.7-9.5-9.5 6.5-.8 8.7-3 9.5-9.5Z"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  resize: '<path d="M5 19 19 5M11 19l8-8M17 19l2-2"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+};
+export function icon(name, size = 20) {
+  return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + paths[name] + '</svg>';
+}

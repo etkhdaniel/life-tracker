@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f3ea">
+  <meta name="description" content="A personal planner for your week, goals, school, and everyday routines.">
+  <title>Daybloom · My Week</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sidebar">
+      <a class="brand" href="#week" aria-label="Daybloom home">
+        <span class="brand-flower" aria-hidden="true">✿</span>
+        <span class="brand-name">daybloom<span>.</span></span>
+      </a>
+      <a class="profile" id="profile" href="#me" aria-label="Open my profile"></a>
+      <nav class="navigation" id="navigation" aria-label="Planner pages"></nav>
+      <div class="sidebar-bottom">
+        <a class="sidebar-note" id="sidebar-progress" href="#week"></a>
+        <p class="local-status" id="local-status"><span></span> Saved on this device</p>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs"><span id="top-icon" aria-hidden="true"></span><span class="breadcrumb-label">My workspace</span><span class="breadcrumb-divider">/</span><strong id="breadcrumb">My Week</strong></div>
+        <form class="capture" id="capture">
+          <span id="capture-icon" aria-hidden="true"></span>
+          <input name="thought" type="text" aria-label="Capture a quick note" placeholder="Capture a thought…" maxlength="90" required>
+          <button type="submit" aria-label="Save quick note" title="Save quick note">↵</button>
+        </form>
+        <button id="quick-add" class="button primary" type="button"></button>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <noscript>This planner needs JavaScript to save and display your entries.</noscript>
+</body>
+</html>
