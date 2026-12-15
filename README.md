@@ -29,7 +29,7 @@ python3 -m http.server 8080
 With Node.js 24 installed, run the regression suite from the repository root.
 
 ```sh
-node --experimental-default-type=module --test tests/*.test.mjs
+npm test
 ```
 
 The Daybloom checks workflow runs the same suite on pushes and pull requests to `main`. The checks cover guided journal dates, agenda and routine scheduling, weekly reset, journal search and favorites, and backup compatibility.

@@ -27,7 +27,7 @@ jobs:
       - name: Check browser module syntax
         run: |
           for script in *.js; do
-            node --experimental-default-type=module --check "$script"
+            node --check "$script"
           done
       - name: Run planner regression checks
-        run: node --experimental-default-type=module --test tests/*.test.mjs
+        run: npm test
