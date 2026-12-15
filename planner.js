@@ -1,6 +1,6 @@
 export const pages = {
-  week: { title: 'My Week', icon: 'calendar', cards: ['todos', 'water', 'homework', 'meals', 'fitness', 'journal'] },
-  notes: { title: 'Notes', icon: 'notes', description: 'Catch ideas, keep a journal, and make time for a good book.', cards: ['notes', 'journal', 'reading'] },
+  week: { title: 'My Week', icon: 'calendar', cards: ['todos', 'water', 'homework', 'meals', 'fitness', 'journal', 'guided'] },
+  notes: { title: 'Notes', icon: 'notes', description: 'Your guided prompts, unguided thoughts, quick notes, and reading list.', cards: ['guided', 'journal', 'notes', 'reading'] },
   school: { title: 'School', icon: 'school', description: 'Keep assignments, classes, and study sessions in view.', cards: ['homework', 'classes', 'study'] },
   edit: { title: 'Edit', icon: 'edit', description: 'Choose where your cards go, how big they are, and which ones you see.' },
   goals: { title: 'Goals', icon: 'target', description: 'Break the big things into small steps you can track.', cards: ['goals', 'reading', 'fitness', 'finances'] },
@@ -13,7 +13,8 @@ export const cards = {
   homework: { title: 'Homework', icon: 'school', color: 'peach', add: 'Add homework', singular: 'assignment', empty: 'No assignments to show.', fields: ['title', 'course', 'date'], check: true },
   meals: { title: 'Food log', icon: 'meal', color: 'mint', add: 'Log a meal', singular: 'meal', empty: 'No meals logged for this day.', fields: ['title', 'meal', 'date'] },
   fitness: { title: 'Fitness', icon: 'fitness', color: 'pink', add: 'Log a workout', singular: 'workout', empty: 'No workouts logged yet.', fields: ['title', 'minutes', 'date'] },
-  journal: { title: 'Journal', icon: 'journal', color: 'lilac', add: 'Write an entry', singular: 'journal entry', empty: 'What’s on your mind?', fields: ['title', 'body', 'date'] },
+  guided: { title: 'Guided Journal', icon: 'book', color: 'mint' },
+  journal: { title: 'Unguided Journal', icon: 'journal', color: 'lilac', add: 'Write a free entry', singular: 'unguided entry', empty: 'What’s on your mind?', fields: ['title', 'body', 'date'] },
   notes: { title: 'Quick notes', icon: 'notes', color: 'lilac', add: 'New note', singular: 'note', empty: 'Keep an idea here for later.', fields: ['title', 'body'] },
   reading: { title: 'Reading', icon: 'book', color: 'mint', add: 'Add a book', singular: 'book', empty: 'Your reading list is empty.', fields: ['title', 'author', 'progressPages', 'targetPages'] },
   classes: { title: 'My classes', icon: 'book', color: 'lilac', add: 'Add a class', singular: 'class', empty: 'Add your courses for the term.', fields: ['title', 'schedule', 'body'] },
@@ -81,6 +82,7 @@ export function initialState() {
     water: { [today]: 3 },
     waterGoal: 8,
     items,
+    guidedResponses: {},
     hasExamples: true,
     waterExampleDay: today,
   };
@@ -91,5 +93,5 @@ export function layoutFor(state, page) {
   const saved = state.layouts[page] ?? [];
   const valid = saved.filter(entry => defaults.includes(entry.key));
   return [...valid, ...defaults.filter(key => !valid.some(entry => entry.key === key))
-    .map(key => ({ key, width: 'regular', height: 0, hidden: false }))];
+    .map(key => ({ key, width: key === 'guided' && page === 'notes' ? 'wide' : 'regular', height: 0, hidden: false }))];
 }

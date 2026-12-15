@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { cards, pages, initialState, layoutFor, storageKey, dateKey, fromKey, dateLabel, shift, monday } from './planner.js';
+import { guidedDate, guidedDay, guidedEnd, guidedHref, guidedLength, guidedStart } from './journal.js';
 
 const $ = (selector) => document.querySelector(selector);
 const main = $('#main');
@@ -27,6 +28,7 @@ try {
 let selected = today();
 let editPage = 'week';
 let page = 'week';
+let journalDate;
 let selectedGoal;
 let toastTimer;
 
@@ -68,7 +70,7 @@ function renderShell() {
   ).join('');
   $('#top-icon').innerHTML = icon('home', 16);
   $('#capture-icon').innerHTML = icon('journal', 16);
-  $('#breadcrumb').textContent = pages[page].title;
+  $('#breadcrumb').textContent = journalDate ? 'Guided Journal' : pages[page].title;
   $('#quick-add').innerHTML = `${icon('plus', 17)} Quick add`;
   const week = dateKey(monday(new Date()));
   const end = dateKey(shift(fromKey(week), 6));
@@ -78,7 +80,7 @@ function renderShell() {
     ${progressBar(done, tasks.length || 1, 'Weekly tasks complete')}
     <small>${done} of ${tasks.length} tasks complete</small>`;
   $('#local-status').innerHTML = '<span></span> ' + (localAvailable ? 'Saved on this device' : 'Temporary session');
-  document.title = 'Daybloom · ' + pages[page].title;
+  document.title = 'Daybloom · ' + (journalDate ? 'Guided Journal' : pages[page].title);
 }
 
 function hero() {
@@ -255,10 +257,97 @@ function entriesContent(key) {
     ${button('entry', cards[key].add, 'plus', { kind: 'text add-entry', data: `data-card="${key}"` })}`;
 }
 
+function guidedCard() {
+  const day = guidedDay(page === 'week' ? selected : today());
+  const prompt = day.exercises[0].prompt;
+  const written = Object.hasOwn(state.guidedResponses, day.date);
+  const opening = (page === 'week' ? selected : today()) < guidedStart;
+  return `<div class="guided-preview">
+    <p class="eyebrow">${opening ? 'Starts January 1, 2027' : 'Day ' + day.day + ' · ' + escape(day.chapter)}</p>
+    <p class="guided-preview-prompt">${escape(prompt.split('\n')[0])}</p>
+    <a class="button soft" href="${guidedHref(day.date)}">${written ? 'Continue entry' : opening ? 'Preview Day 1' : 'Open daily prompt'} ${icon('arrow', 15)}</a>
+  </div>`;
+}
+
+function journalView() {
+  const { date, day, chapter, exercises } = guidedDay(journalDate);
+  const replies = state.guidedResponses[date] ?? {};
+  const answeredDates = Object.keys(state.guidedResponses).sort();
+  const calendarLabel = dateLabel(fromKey(date), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const stepLink = (offset, label, glyph) => {
+    if (day + offset < 1 || day + offset > guidedLength) {
+      return `<button type="button" class="icon-button" disabled aria-label="${label}">${icon(glyph, 17)}</button>`;
+    }
+    const destination = dateKey(shift(fromKey(date), offset));
+    return `<a class="icon-button" href="${guidedHref(destination)}" aria-label="${label}" title="${label}">${icon(glyph, 17)}</a>`;
+  };
+  const savedLabel = localAvailable
+    ? answeredDates.includes(date) ? 'Saved on this device' : 'Edits save as you type.'
+    : 'Changes are temporary in this browser.';
+  return `<section class="journal-page" aria-labelledby="journal-heading">
+    <div class="journal-heading">
+      <div><a class="journal-back" href="#notes">${icon('left', 15)} Notes</a>
+      <h1 id="journal-heading">Guided Journal</h1>
+      <p class="page-description"><cite>365 Days of Self Discovery</cite> by Chanelle Garrow</p></div>
+      <a class="button outline" href="${guidedHref()}">${icon('calendar', 16)} ${today() < guidedStart ? 'Day 1' : 'Today'}</a>
+    </div>
+    <div class="journal-calendar">
+      <div class="journal-date-copy">
+        <p class="eyebrow">Day ${day} of ${guidedLength} · ${escape(chapter)}</p>
+        <h2>${calendarLabel}</h2>
+      </div>
+      <div class="journal-date-nav">
+        ${stepLink(-1, 'Previous journal day', 'left')}
+        <label class="form-field journal-date-control"><span>Jump to date</span>
+          <input type="date" id="guided-date" value="${date}" min="${guidedStart}" max="${guidedEnd}" required>
+        </label>
+        ${stepLink(1, 'Next journal day', 'right')}
+      </div>
+    </div>
+    <div class="journal-layout">
+      <div class="journal-exercises">
+        ${exercises.map(({ page: sourcePage, affirmation, prompt }, index) => {
+          const paragraphs = prompt.split('\n\n');
+          const promptId = 'journal-prompt-' + sourcePage;
+          return `<article class="journal-entry" aria-labelledby="${promptId}">
+            <div class="journal-prompt">
+              <p class="eyebrow">${exercises.length > 1 ? 'Exercise ' + (index + 1) + ' · ' : ''}Prompt · PDF page ${sourcePage}</p>
+              <h3 id="${promptId}">${escape(paragraphs[0])}</h3>
+              ${paragraphs.slice(1).map(paragraph => `<p class="journal-exercise-text">${escape(paragraph)}</p>`).join('')}
+              <p class="journal-affirmation">${escape(affirmation)}</p>
+            </div>
+            <label class="form-field journal-writing"><span>Your reflection</span>
+              <textarea rows="8" maxlength="10000" data-journal-page="${sourcePage}" aria-describedby="${promptId} guided-save-state"
+                placeholder="Start writing here…">
+${escape(replies[sourcePage])}</textarea>
+            </label>
+          </article>`;
+        }).join('')}
+      </div>
+      <aside class="journal-sidebar" aria-label="Journal progress">
+        <div class="journal-progress">
+          <span class="card-icon">${icon('book', 20)}</span>
+          <h3>Your journal</h3>
+          <p id="guided-count">${answeredDates.length} of ${guidedLength} days with entries</p>
+          <div id="guided-completion">${progressBar(answeredDates.length, guidedLength, 'Days with journal entries')}</div>
+          <label class="form-field journal-saved"><span>Revisit a saved day</span>
+            <select id="guided-saved" ${answeredDates.length ? '' : 'disabled'}>
+              <option value="">${answeredDates.length ? 'Choose a date' : 'No saved days yet'}</option>
+              ${answeredDates.map(key => `<option value="${escape(key)}">${shortDate(key)} · Day ${guidedDay(key).day}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <p class="journal-save-state" id="guided-save-state" role="status">${icon('check', 15)} <span>${savedLabel}</span></p>
+      </aside>
+    </div>
+  </section>`;
+}
+
 function renderCard({ key, width, height }) {
   const card = cards[key];
   const data = `data-card="${key}"`;
-  const contents = key === 'water' ? waterContent() : key === 'profile' ? profileContent() : entriesContent(key);
+  const customCard = { water: waterContent, profile: profileContent, guided: guidedCard }[key];
+  const contents = customCard ? customCard() : entriesContent(key);
   const cover = { goals: 'planner', reading: 'books', fitness: 'movement', finances: 'water' }[key];
   return `<article class="card tone-${card.color}" data-key="${key}" data-width="${width}" aria-labelledby="card-${key}" ${height ? `style="--card-height:${height}px"` : ''}>
     ${page === 'goals' && cover ? `<div class="card-cover cover cover-${cover}" aria-hidden="true"></div>` : ''}
@@ -311,7 +400,9 @@ function render({ refocus = true } = {}) {
   const old = document.activeElement;
   const oldIndex = old?.dataset.action ? Array.from(main.querySelectorAll('[data-action]')).indexOf(old) : -1;
   renderShell();
-  if (page === 'week') {
+  if (journalDate) {
+    main.innerHTML = journalView();
+  } else if (page === 'week') {
     const sectionTitle = selected === today() ? 'Today’s dashboard' : dateLabel(fromKey(selected), { weekday: 'long' }) + '’s dashboard';
     main.innerHTML = `${hero()}${weekCalendar()}
       <div class="dashboard-head"><div><h2>${sectionTitle}</h2><p>${fullDate(selected)}</p></div>
@@ -334,7 +425,10 @@ function render({ refocus = true } = {}) {
 
 function route(focus = false) {
   const routeName = location.hash.slice(1);
+  const guidedRoute = /^notes\/guided(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(routeName);
   page = Object.hasOwn(pages, routeName) ? routeName : 'week';
+  journalDate = guidedRoute ? guidedDate(guidedRoute[1] || today()) : null;
+  if (journalDate) page = 'notes';
   render({ refocus: false });
   if (focus) {
     window.scrollTo(0, 0);
@@ -410,7 +504,9 @@ function entryDialog(key, id) {
   const defaultDate = page === 'week' ? selected : today();
   const inputs = card.fields.map(name => {
     const value = item?.[name] ?? (name === 'date' ? defaultDate : undefined);
-    return field(name, value, key === 'homework' && name === 'date' ? 'Due date' : undefined);
+    const fieldLabel = key === 'homework' && name === 'date' ? 'Due date'
+      : key === 'journal' && name === 'body' ? 'Your thoughts' : undefined;
+    return field(name, value, fieldLabel);
   }).join('');
   const title = (item ? 'Edit ' : 'New ') + card.singular;
   openDialog(title, saveForm(inputs, item ? 'Save changes' : 'Add ' + card.singular,
@@ -577,6 +673,12 @@ document.addEventListener('click', (event) => {
 
 main.addEventListener('change', (event) => {
   const control = event.target;
+  if (control.id === 'guided-date' && control.reportValidity()) {
+    location.hash = guidedHref(control.value);
+  }
+  if (control.id === 'guided-saved' && control.value) {
+    location.hash = guidedHref(control.value);
+  }
   if (control.id === 'edit-page') {
     editPage = control.value;
     render();
@@ -588,6 +690,37 @@ main.addEventListener('change', (event) => {
     changeLayout(key, patch, editPage);
     if (!localAvailable) renderShell();
   }
+});
+
+function updateJournalStatus(refreshDates = true) {
+  if (refreshDates) {
+    const dates = Object.keys(state.guidedResponses).sort();
+    $('#guided-count').textContent = dates.length + ' of ' + guidedLength + ' days with entries';
+    $('#guided-completion').innerHTML = progressBar(dates.length, guidedLength, 'Days with journal entries');
+    const savedDays = $('#guided-saved');
+    savedDays.disabled = dates.length === 0;
+    savedDays.replaceChildren(
+      new Option(dates.length ? 'Choose a date' : 'No saved days yet', ''),
+      ...dates.map(key => new Option(shortDate(key) + ' · Day ' + guidedDay(key).day, key))
+    );
+  }
+  const status = $('#guided-save-state span');
+  const message = localAvailable ? 'Saved on this device' : 'Changes are temporary in this browser.';
+  if (status.textContent !== message) status.textContent = message;
+}
+
+main.addEventListener('input', (event) => {
+  const sourcePage = event.target.dataset.journalPage;
+  if (!journalDate || !sourcePage) return;
+  const hadEntry = Object.hasOwn(state.guidedResponses, journalDate);
+  const replies = state.guidedResponses[journalDate] ?? {};
+  const response = event.target.value;
+  if (response.trim()) replies[sourcePage] = response;
+  else delete replies[sourcePage];
+  if (Object.keys(replies).length) state.guidedResponses[journalDate] = replies;
+  else delete state.guidedResponses[journalDate];
+  save();
+  updateJournalStatus(hadEntry !== Object.hasOwn(state.guidedResponses, journalDate));
 });
 
 dialog.addEventListener('submit', (event) => {
@@ -718,8 +851,16 @@ window.addEventListener('hashchange', () => route(true));
 window.addEventListener('storage', (event) => {
   if (event.key !== storageKey || !event.newValue) return;
   try {
-    state = JSON.parse(event.newValue);
-    render();
+    state = { ...state, ...JSON.parse(event.newValue) };
+    if (journalDate) {
+      const replies = state.guidedResponses[journalDate] ?? {};
+      for (const input of main.querySelectorAll('[data-journal-page]')) {
+        if (input !== document.activeElement) input.value = replies[input.dataset.journalPage] ?? '';
+      }
+      updateJournalStatus();
+    } else {
+      render();
+    }
   } catch {
     flash('Could not load planner changes from another tab.');
   }
