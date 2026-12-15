@@ -24,6 +24,16 @@ Run a static server from the repository root and open the local address.
 python3 -m http.server 8080
 ```
 
+## Verify changes
+
+With Node.js 24 installed, run the regression suite from the repository root.
+
+```sh
+node --experimental-default-type=module --test tests/*.test.mjs
+```
+
+The Daybloom checks workflow runs the same suite on pushes and pull requests to `main`. The checks cover guided journal dates, agenda and routine scheduling, weekly reset, journal search and favorites, and backup compatibility.
+
 ## Deploy
 
 Publish the root of the `main` branch in Settings → Pages. No build step is required.
