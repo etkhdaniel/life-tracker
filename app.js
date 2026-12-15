@@ -1,25 +1,23 @@
 import { icon } from './icons.js';
-import { cards, pages, initialState, layoutFor, storageKey, dateKey, fromKey, dateLabel, shift, monday } from './planner.js';
+import { cards, pages, initialState, hydrateState, layoutFor, storageKey, dateKey, fromKey, dateLabel, shift, monday } from './planner.js';
 import { guidedDate, guidedDay, guidedEnd, guidedHref, guidedLength, guidedStart } from './journal.js';
+import { adjacentAgendaDate, guidedFavoriteKey, isCalendarDate, resetFor, routineCategories, routineDone, routineOccurs, validGuidedEntry, weekdays, weekBounds } from './planning.js';
+import { agendaView, journalResults, resetView, routineCard, routinesView, searchView, toolNames } from './planning-views.js';
+import { backupCounts, parseBackup } from './backup.js';
+import { actionLink, button, clamp, escape, favoriteButton, fullDate, iconButton, progressBar, shortDate } from './ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const main = $('#main');
 const dialog = $('#dialog');
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[character]));
 const today = () => dateKey();
-const shortDate = (key) => dateLabel(fromKey(key), { month: 'short', day: 'numeric' });
-const fullDate = (key) => dateLabel(fromKey(key), { weekday: 'long', month: 'long', day: 'numeric' });
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 let state = initialState();
 let localAvailable = true;
 try {
   const saved = localStorage.getItem(storageKey);
-  if (saved) state = { ...state, ...JSON.parse(saved) };
+  if (saved) state = hydrateState(JSON.parse(saved));
   else localStorage.setItem(storageKey, JSON.stringify(state));
 } catch {
   localAvailable = false;
@@ -28,9 +26,15 @@ try {
 let selected = today();
 let editPage = 'week';
 let page = 'week';
+let tool;
 let journalDate;
 let selectedGoal;
 let toastTimer;
+let pendingBackup;
+let agendaRange = 'week';
+let agendaType = 'all';
+const toolDates = {};
+const journalFilters = { query: '', date: '', mode: 'all', favorites: false };
 
 function flash(message) {
   $('#toast').textContent = message;
@@ -49,15 +53,6 @@ function save() {
   }
 }
 
-function button(action, label, glyph, options = {}) {
-  const { kind = 'soft', data = '', disabled = false } = options;
-  return `<button type="button" class="button ${kind}" data-action="${action}" ${data} ${disabled ? 'disabled' : ''}>${glyph ? icon(glyph, 16) : ''}${label}</button>`;
-}
-
-function iconButton(action, label, glyph, data = '', disabled = false) {
-  return `<button type="button" class="icon-button" data-action="${action}" aria-label="${escape(label)}" title="${escape(label)}" ${data} ${disabled ? 'disabled' : ''}>${icon(glyph, 17)}</button>`;
-}
-
 function avatar() {
   return `<span class="avatar" aria-hidden="true">${escape(state.profile.avatar)}</span>`;
 }
@@ -70,7 +65,8 @@ function renderShell() {
   ).join('');
   $('#top-icon').innerHTML = icon('home', 16);
   $('#capture-icon').innerHTML = icon('journal', 16);
-  $('#breadcrumb').textContent = journalDate ? 'Guided Journal' : pages[page].title;
+  const title = journalDate ? 'Guided Journal' : toolNames[tool] ?? pages[page].title;
+  $('#breadcrumb').textContent = title;
   $('#quick-add').innerHTML = `${icon('plus', 17)} Quick add`;
   const week = dateKey(monday(new Date()));
   const end = dateKey(shift(fromKey(week), 6));
@@ -80,7 +76,7 @@ function renderShell() {
     ${progressBar(done, tasks.length || 1, 'Weekly tasks complete')}
     <small>${done} of ${tasks.length} tasks complete</small>`;
   $('#local-status').innerHTML = '<span></span> ' + (localAvailable ? 'Saved on this device' : 'Temporary session');
-  document.title = 'Daybloom · ' + (journalDate ? 'Guided Journal' : pages[page].title);
+  document.title = 'Daybloom · ' + title;
 }
 
 function hero() {
@@ -93,7 +89,12 @@ function hero() {
   const firstName = state.profile.name.trim().split(/\s+/)[0];
   return `<div class="week-title"><div><p class="eyebrow">${fullDate(today())}</p><h1>My Week</h1>
     <p class="page-description">${firstName ? 'Hi, ' + escape(firstName) + '. Here’s what’s on your plate this week.' : 'A little room for everything on your plate.'}</p></div>
-    ${button('entry', 'New task', 'plus', { kind: 'outline', data: 'data-card="todos"' })}
+    <div class="tool-actions">
+      ${actionLink('#week/reset', 'Weekly Reset', 'spark')}
+      ${actionLink('#week/agenda', 'Calendar &amp; Agenda', 'calendar')}
+      ${actionLink('#week/routines', 'Routines', 'repeat')}
+      ${button('entry', 'New task', 'plus', { kind: 'primary', data: 'data-card="todos"' })}
+    </div>
     </div>
     <section class="feature" aria-labelledby="week-focus">
       <div class="cover cover-planner" aria-hidden="true"></div>
@@ -180,11 +181,6 @@ function visibleItems(key) {
   return entries;
 }
 
-function progressBar(value, max, label) {
-  const percent = Math.round(clamp(value / max * 100, 0, 100));
-  return `<div class="progress-track" role="progressbar" aria-label="${escape(label)}" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>`;
-}
-
 function waterContent() {
   const key = page === 'week' ? selected : today();
   const count = state.water[key] || 0;
@@ -244,6 +240,7 @@ function entryRow(key, item) {
     </div>
     ${key === 'todos' ? `<span class="tag ${item.priority === 'Errands' ? 'tag-peach' : ''}">${escape(item.priority)}</span>` : ''}
     ${key === 'finances' ? `<span class="amount ${item.direction === 'Income' ? 'income' : ''}">${item.direction === 'Income' ? '+' : '−'}${dollars.format(item.amount)}</span>` : ''}
+    ${key === 'journal' ? favoriteButton('unguided', item.id, state.journalFavorites.unguided[item.id] === true, item.title) : ''}
   </li>`;
 }
 
@@ -289,7 +286,10 @@ function journalView() {
       <div><a class="journal-back" href="#notes">${icon('left', 15)} Notes</a>
       <h1 id="journal-heading">Guided Journal</h1>
       <p class="page-description"><cite>365 Days of Self Discovery</cite> by Chanelle Garrow</p></div>
-      <a class="button outline" href="${guidedHref()}">${icon('calendar', 16)} ${today() < guidedStart ? 'Day 1' : 'Today'}</a>
+      <div class="tool-actions">
+        ${actionLink('#notes/find', 'Search journals', 'search')}
+        <a class="button outline" href="${guidedHref()}">${icon('calendar', 16)} ${today() < guidedStart ? 'Day 1' : 'Today'}</a>
+      </div>
     </div>
     <div class="journal-calendar">
       <div class="journal-date-copy">
@@ -309,9 +309,13 @@ function journalView() {
         ${exercises.map(({ page: sourcePage, affirmation, prompt }, index) => {
           const paragraphs = prompt.split('\n\n');
           const promptId = 'journal-prompt-' + sourcePage;
-          return `<article class="journal-entry" aria-labelledby="${promptId}">
+          const key = guidedFavoriteKey(date, sourcePage);
+          return `<article class="journal-entry" id="guided-exercise-${sourcePage}" aria-labelledby="${promptId}">
             <div class="journal-prompt">
-              <p class="eyebrow">${exercises.length > 1 ? 'Exercise ' + (index + 1) + ' · ' : ''}Prompt · PDF page ${sourcePage}</p>
+              <div class="journal-prompt-label">
+                <p class="eyebrow">${exercises.length > 1 ? 'Exercise ' + (index + 1) + ' · ' : ''}Prompt · PDF page ${sourcePage}</p>
+                ${favoriteButton('guided', key, state.journalFavorites.guided[key] === true, 'prompt on ' + shortDate(date))}
+              </div>
               <h3 id="${promptId}">${escape(paragraphs[0])}</h3>
               ${paragraphs.slice(1).map(paragraph => `<p class="journal-exercise-text">${escape(paragraph)}</p>`).join('')}
               <p class="journal-affirmation">${escape(affirmation)}</p>
@@ -346,7 +350,9 @@ ${escape(replies[sourcePage])}</textarea>
 function renderCard({ key, width, height }) {
   const card = cards[key];
   const data = `data-card="${key}"`;
-  const customCard = { water: waterContent, profile: profileContent, guided: guidedCard }[key];
+  const customCard = {
+    water: waterContent, profile: profileContent, guided: guidedCard, routines: () => routineCard(state, selected),
+  }[key];
   const contents = customCard ? customCard() : entriesContent(key);
   const cover = { goals: 'planner', reading: 'books', fitness: 'movement', finances: 'water' }[key];
   return `<article class="card tone-${card.color}" data-key="${key}" data-width="${width}" aria-labelledby="card-${key}" ${height ? `style="--card-height:${height}px"` : ''}>
@@ -390,8 +396,9 @@ function layoutEditor() {
       <div class="editor-foot">${button('reset-layout', 'Reset layout', null, { kind: 'outline' })}
       <a class="button primary" href="#${editPage}">View dashboard ${icon('arrow', 16)}</a></div>
     </section>
-    <section class="editor-panel data-panel"><div><h2>Planner data</h2><p>Download a copy of your entries and layouts.</p></div>
+    <section class="editor-panel data-panel"><div><h2>Planner data</h2><p>Download or restore a backup of this planner.</p></div>
       <div>${state.hasExamples ? button('clear-examples', 'Remove example entries', null, { kind: 'outline' }) : ''}
+      ${button('restore', 'Restore backup', 'upload', { kind: 'outline' })}
       ${button('export', 'Export data', 'download')}</div>
     </section>`;
 }
@@ -402,6 +409,14 @@ function render({ refocus = true } = {}) {
   renderShell();
   if (journalDate) {
     main.innerHTML = journalView();
+  } else if (tool === 'agenda') {
+    main.innerHTML = agendaView(state, toolDates.agenda, agendaRange, agendaType);
+  } else if (tool === 'reset') {
+    main.innerHTML = resetView(state, toolDates.reset);
+  } else if (tool === 'routines') {
+    main.innerHTML = routinesView(state, toolDates.routines);
+  } else if (tool === 'find') {
+    main.innerHTML = searchView(state, journalFilters);
   } else if (page === 'week') {
     const sectionTitle = selected === today() ? 'Today’s dashboard' : dateLabel(fromKey(selected), { weekday: 'long' }) + '’s dashboard';
     main.innerHTML = `${hero()}${weekCalendar()}
@@ -412,7 +427,9 @@ function render({ refocus = true } = {}) {
   } else {
     const current = pages[page];
     main.innerHTML = `${header(current.title, current.description, current.icon)}${page === 'goals' ? goalSpotlight() : ''}
-      <div class="dashboard-head"><h2>Dashboard</h2>${button('edit-layout', 'Edit layout', 'edit', { kind: 'outline' })}</div>${cardGrid()}`;
+      <div class="dashboard-head"><h2>Dashboard</h2><div class="tool-actions">
+      ${page === 'notes' ? actionLink('#notes/find', 'Search &amp; favorites', 'search') : ''}
+      ${button('edit-layout', 'Edit layout', 'edit', { kind: 'outline' })}</div></div>${cardGrid()}`;
   }
   if (refocus && oldIndex >= 0) {
     const target = Array.from(main.querySelectorAll('[data-action]')).find(element => {
@@ -425,20 +442,28 @@ function render({ refocus = true } = {}) {
 
 function route(focus = false) {
   const routeName = location.hash.slice(1);
-  const guidedRoute = /^notes\/guided(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(routeName);
+  const guidedRoute = /^notes\/guided(?:\/(\d{4}-\d{2}-\d{2})(?:\/(\d+))?)?$/.exec(routeName);
+  const weekTool = /^week\/(agenda|reset|routines)$/.exec(routeName);
+  tool = weekTool?.[1] ?? (routeName === 'notes/find' ? 'find' : undefined);
+  if (weekTool) toolDates[tool] ??= selected;
   page = Object.hasOwn(pages, routeName) ? routeName : 'week';
   journalDate = guidedRoute ? guidedDate(guidedRoute[1] || today()) : null;
-  if (journalDate) page = 'notes';
+  if (journalDate || tool === 'find') page = 'notes';
   render({ refocus: false });
   if (focus) {
     window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
+    if (guidedRoute?.[2]) $('#guided-exercise-' + guidedRoute[2])?.scrollIntoView({ block: 'start' });
   }
 }
 
 const fields = {
   title: { label: 'Title', placeholder: 'Give it a name', required: true, max: 90 },
   date: { label: 'Date', type: 'date', required: true },
+  endDate: { label: 'Ends on (optional)', type: 'date' },
+  time: { label: 'Time (optional)', type: 'time' },
+  weekdays: { label: 'Repeat on', type: 'weekday-picker' },
+  routineCategory: { label: 'Category', choices: routineCategories },
   priority: { label: 'Category', choices: ['Personal', 'Errands', 'School', 'Work', 'Other'] },
   course: { label: 'Course', placeholder: 'e.g. English', required: true, max: 55 },
   meal: { label: 'Meal', choices: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] },
@@ -468,6 +493,13 @@ function options(choices, current) {
 
 function field(key, value, label) {
   const spec = fields[key];
+  if (spec.type === 'weekday-picker') {
+    return `<fieldset class="weekday-picker"><legend>${spec.label}</legend><div>
+      ${weekdays.map((day, index) => `<label><input name="weekdays" type="checkbox" value="${index}"
+        ${value.includes(index) ? 'checked' : ''}>${day}</label>`).join('')}</div>
+      <p class="form-error" id="routine-days-error" role="alert"></p>
+    </fieldset>`;
+  }
   const initial = escape(value ?? spec.initial ?? '');
   let input;
   if (spec.choices) {
@@ -501,10 +533,12 @@ function saveForm(contents, submit, attributes = '', remove = false) {
 function entryDialog(key, id) {
   const card = cards[key];
   const item = state.items[key].find(entry => entry.id === id);
-  const defaultDate = page === 'week' ? selected : today();
+  const defaultDate = toolDates[tool] ?? (page === 'week' ? selected : today());
+  const defaults = { date: defaultDate, weekdays: [(fromKey(defaultDate).getDay() + 6) % 7] };
   const inputs = card.fields.map(name => {
-    const value = item?.[name] ?? (name === 'date' ? defaultDate : undefined);
+    const value = item?.[name] ?? defaults[name];
     const fieldLabel = key === 'homework' && name === 'date' ? 'Due date'
+      : key === 'routines' && name === 'date' ? 'Starts on'
       : key === 'journal' && name === 'body' ? 'Your thoughts' : undefined;
     return field(name, value, fieldLabel);
   }).join('');
@@ -553,6 +587,42 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function restoreDialog() {
+  pendingBackup = undefined;
+  openDialog('Restore a backup', `<div class="form-fields">
+    <p>Choose a Daybloom export to preview its entries and layouts.</p>
+    <label class="form-field"><span>Daybloom backup file</span><input id="backup-file" type="file" accept=".json,application/json"></label>
+    <p class="form-error" id="backup-error" role="alert"></p>
+    <div id="backup-preview"></div>
+  </div>`);
+}
+
+function previewBackup(backup) {
+  const { entries, reflections, layouts } = backupCounts(backup);
+  $('#backup-preview').innerHTML = `<form data-form="restore">
+    <div class="backup-summary">
+      <span><strong>${entries}</strong> planner entries</span>
+      <span><strong>${reflections}</strong> guided reflections</span>
+      <span><strong>${layouts}</strong> custom layouts</span>
+    </div>
+    <p class="muted">Restoring replaces the data saved in this browser. You can export its current data first.</p>
+    <p id="restore-error" class="form-error" role="alert"></p>
+    <div class="dialog-foot backup-actions">
+      ${button('export', 'Export current data', 'download', { kind: 'outline' })}
+      <button type="submit" class="button primary">Restore this backup</button>
+    </div>
+  </form>`;
+}
+
+function updateSearch() {
+  const form = $('#journal-search');
+  const values = new FormData(form);
+  Object.assign(journalFilters, {
+    query: values.get('query'), date: values.get('date'), mode: values.get('mode'), favorites: values.has('favorites'),
+  });
+  $('#journal-results').innerHTML = journalResults(state, journalFilters);
+}
+
 $('#quick-add').addEventListener('click', quickAdd);
 $('#capture').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -585,6 +655,57 @@ document.addEventListener('click', (event) => {
       selected = date;
       render();
       break;
+    case 'tool-prev':
+    case 'tool-next':
+      toolDates[tool] = adjacentAgendaDate(toolDates[tool], tool === 'agenda' ? agendaRange : 'week',
+        action === 'tool-prev' ? -1 : 1);
+      render();
+      break;
+    case 'tool-today':
+      toolDates[tool] = today();
+      render();
+      break;
+    case 'agenda-range':
+      agendaRange = control.dataset.range;
+      render();
+      break;
+    case 'agenda-day':
+      toolDates.agenda = date;
+      agendaRange = 'day';
+      render();
+      break;
+    case 'reset-move': {
+      const item = state.items.todos.find(entry => entry.id === id);
+      const bounds = weekBounds(toolDates.reset);
+      if (!item || item.done || item.date > bounds.end) break;
+      item.date = bounds.following;
+      delete item.example;
+      finish('Moved to ' + shortDate(bounds.following) + '.');
+      break;
+    }
+    case 'routine-toggle': {
+      const routine = state.items.routines.find(entry => entry.id === id);
+      if (!routine || !isCalendarDate(date)) break;
+      const done = routineDone(routine, date);
+      if (!done && !routineOccurs(routine, date)) break;
+      const completed = routine.completedDates ?? [];
+      routine.completedDates = done ? completed.filter(day => day !== date) : [...completed, date];
+      finish();
+      break;
+    }
+    case 'journal-favorite': {
+      const kind = control.dataset.kind;
+      const [key, sourcePage] = id.split('/');
+      const valid = kind === 'guided' ? validGuidedEntry(key, sourcePage)
+        : state.items.journal.some(item => item.id === id);
+      if (!valid) break;
+      const favorites = state.journalFavorites[kind];
+      const wasFavorite = favorites[id] === true;
+      if (wasFavorite) delete favorites[id];
+      else favorites[id] = true;
+      finish(wasFavorite ? 'Removed from favorites.' : 'Added to favorites.');
+      break;
+    }
     case 'entry':
       entryDialog(card, id);
       break;
@@ -668,11 +789,32 @@ document.addEventListener('click', (event) => {
     case 'export':
       exportData();
       break;
+    case 'restore':
+      restoreDialog();
+      break;
   }
 });
 
 main.addEventListener('change', (event) => {
   const control = event.target;
+  if (control.id === 'tool-date' && control.reportValidity() && isCalendarDate(control.value)) {
+    toolDates[tool] = control.value;
+    render();
+    $('#tool-date').focus();
+  }
+  if (control.id === 'agenda-type') {
+    agendaType = control.value;
+    render();
+    $('#agenda-type').focus();
+  }
+  if (control.form?.id === 'journal-search') updateSearch();
+  if (control.dataset.resetCheck !== undefined) {
+    const { start } = weekBounds(toolDates.reset);
+    const reset = resetFor(state, start);
+    reset.checks[Number(control.dataset.resetCheck)] = control.checked;
+    state.weeklyResets[start] = reset;
+    save();
+  }
   if (control.id === 'guided-date' && control.reportValidity()) {
     location.hash = guidedHref(control.value);
   }
@@ -710,7 +852,16 @@ function updateJournalStatus(refreshDates = true) {
 }
 
 main.addEventListener('input', (event) => {
-  const sourcePage = event.target.dataset.journalPage;
+  const input = event.target;
+  if (input.form?.id === 'journal-search' && input.name === 'query') updateSearch();
+  if (input.dataset.resetPriority !== undefined) {
+    const { start } = weekBounds(toolDates.reset);
+    const reset = resetFor(state, start);
+    reset.priorities[Number(input.dataset.resetPriority)] = input.value;
+    state.weeklyResets[start] = reset;
+    save();
+  }
+  const sourcePage = input.dataset.journalPage;
   if (!journalDate || !sourcePage) return;
   const hadEntry = Object.hasOwn(state.guidedResponses, journalDate);
   const replies = state.guidedResponses[journalDate] ?? {};
@@ -723,6 +874,31 @@ main.addEventListener('input', (event) => {
   updateJournalStatus(hadEntry !== Object.hasOwn(state.guidedResponses, journalDate));
 });
 
+main.addEventListener('submit', (event) => {
+  if (event.target.id !== 'journal-search') return;
+  event.preventDefault();
+  updateSearch();
+});
+
+dialog.addEventListener('change', async (event) => {
+  const input = event.target;
+  if (input.id !== 'backup-file') return;
+  const file = input.files[0];
+  pendingBackup = undefined;
+  $('#backup-preview').replaceChildren();
+  $('#backup-error').textContent = '';
+  if (!file) return;
+  try {
+    if (file.size > 12 * 1024 * 1024) throw new Error('Choose a Daybloom export smaller than 12 MB.');
+    const contents = await file.text();
+    if (!input.isConnected || file !== input.files[0]) return;
+    pendingBackup = parseBackup(contents);
+    previewBackup(pendingBackup);
+  } catch (error) {
+    if (input.isConnected && file === input.files[0]) $('#backup-error').textContent = error.message;
+  }
+});
+
 dialog.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
@@ -733,6 +909,15 @@ dialog.addEventListener('submit', (event) => {
       const updates = {};
       for (const key of cards[card].fields) {
         const spec = fields[key];
+        if (spec.type === 'weekday-picker') {
+          updates[key] = data.getAll(key).map(Number);
+          if (!updates[key].length) {
+            $('#routine-days-error').textContent = 'Choose at least one day for this routine.';
+            form.querySelector('input[name="weekdays"]')?.focus();
+            return;
+          }
+          continue;
+        }
         const input = form.elements[key];
         const value = String(data.get(key)).trim();
         if (spec.required && value === '') {
@@ -742,6 +927,15 @@ dialog.addEventListener('submit', (event) => {
           return;
         }
         updates[key] = spec.type === 'number' ? Number(value) : value;
+      }
+      if (card === 'routines' && updates.endDate && updates.endDate < updates.date) {
+        const input = form.elements.endDate;
+        input.setCustomValidity('Choose an end date on or after the start date.');
+        input.reportValidity();
+        for (const name of ['date', 'endDate']) {
+          form.elements[name].addEventListener('input', () => input.setCustomValidity(''), { once: true });
+        }
+        return;
       }
       if (card === 'reading' && updates.progressPages > updates.targetPages) {
         const input = form.elements.progressPages;
@@ -768,7 +962,23 @@ dialog.addEventListener('submit', (event) => {
     }
     case 'delete':
       state.items[card] = state.items[card].filter(entry => entry.id !== id);
+      if (card === 'journal') delete state.journalFavorites.unguided[id];
       finish('Entry deleted.');
+      break;
+    case 'restore':
+      if (!pendingBackup) break;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(pendingBackup));
+      } catch {
+        $('#restore-error').textContent = 'There isn’t enough browser storage to restore this backup.';
+        break;
+      }
+      state = pendingBackup;
+      pendingBackup = undefined;
+      localAvailable = true;
+      dialog.close();
+      render();
+      flash('Planner backup restored.');
       break;
     case 'profile':
       state.profile = { name: String(data.get('name')).trim(), avatar: data.get('avatar') };
@@ -851,7 +1061,7 @@ window.addEventListener('hashchange', () => route(true));
 window.addEventListener('storage', (event) => {
   if (event.key !== storageKey || !event.newValue) return;
   try {
-    state = { ...state, ...JSON.parse(event.newValue) };
+    state = hydrateState(JSON.parse(event.newValue));
     if (journalDate) {
       const replies = state.guidedResponses[journalDate] ?? {};
       for (const input of main.querySelectorAll('[data-journal-page]')) {

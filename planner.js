@@ -1,5 +1,5 @@
 export const pages = {
-  week: { title: 'My Week', icon: 'calendar', cards: ['todos', 'water', 'homework', 'meals', 'fitness', 'journal', 'guided'] },
+  week: { title: 'My Week', icon: 'calendar', cards: ['todos', 'water', 'homework', 'meals', 'fitness', 'journal', 'guided', 'routines'] },
   notes: { title: 'Notes', icon: 'notes', description: 'Your guided prompts, unguided thoughts, quick notes, and reading list.', cards: ['guided', 'journal', 'notes', 'reading'] },
   school: { title: 'School', icon: 'school', description: 'Keep assignments, classes, and study sessions in view.', cards: ['homework', 'classes', 'study'] },
   edit: { title: 'Edit', icon: 'edit', description: 'Choose where your cards go, how big they are, and which ones you see.' },
@@ -22,6 +22,8 @@ export const cards = {
   goals: { title: 'My goals', icon: 'target', color: 'lilac', add: 'New goal', singular: 'goal', empty: 'Set a goal to start tracking it.', fields: ['title', 'target', 'progress', 'unit', 'nextStep', 'body'] },
   finances: { title: 'Finance tracker', icon: 'wallet', color: 'mint', add: 'Add a transaction', singular: 'transaction', empty: 'No income or expenses this month.', fields: ['title', 'direction', 'amount', 'date'] },
   pet: { title: 'Pet care', icon: 'paw', color: 'peach', add: 'Add a care task', singular: 'care task', empty: 'Add feeding, walks, or vet reminders.', fields: ['title', 'pet', 'date'], check: true },
+  routines: { title: 'Routines', icon: 'repeat', color: 'mint', add: 'Add a routine', singular: 'routine', fields: ['title', 'routineCategory', 'date', 'endDate', 'weekdays'] },
+  appointments: { title: 'Appointments', icon: 'calendar', color: 'pink', add: 'New appointment', singular: 'appointment', fields: ['title', 'date', 'time', 'body'] },
   profile: { title: 'My profile', icon: 'user', color: 'lilac' },
 };
 
@@ -66,6 +68,8 @@ const starterEntries = {
   ],
   finances: [{ title: 'Coffee', amount: 4.5, direction: 'Expense' }, { title: 'Weekly allowance', amount: 40, direction: 'Income' }],
   pet: [{ title: 'Refill water bowl', pet: 'My pet' }],
+  routines: [],
+  appointments: [],
 };
 
 export function initialState() {
@@ -83,9 +87,16 @@ export function initialState() {
     waterGoal: 8,
     items,
     guidedResponses: {},
+    weeklyResets: {},
+    journalFavorites: { guided: {}, unguided: {} },
     hasExamples: true,
     waterExampleDay: today,
   };
+}
+
+export function hydrateState(saved) {
+  const defaults = initialState();
+  return { ...defaults, ...saved, items: { ...defaults.items, ...saved.items } };
 }
 
 export function layoutFor(state, page) {
