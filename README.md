@@ -43,8 +43,12 @@ Publish the root of the `main` branch in Settings → Pages. No build step is re
 
 ## Connect Google Calendar
 
+On the GitHub Pages site, open Calendar & Agenda → Google Calendar sync and choose Connect Google Calendar. Sign in with an approved test account, grant calendar-list and event access, then pick the calendars to show and where to save new appointments.
+
+For a separate deployment or local development:
+
 1. In a Google Cloud project, enable the Google Calendar API and configure the Google Auth Platform consent screen. For a personal test app, add the Google account you will connect as a test user.
 2. Create a Web application OAuth client and add `https://etkhdaniel.github.io` as an authorized JavaScript origin. For local development, also register the local browser origin. The browser token flow uses the public client ID.
-3. Open Calendar & Agenda → Google Calendar sync, save the client ID, choose Connect, and approve event access and calendar-list access. Select which calendars to display and where new appointments should go.
+3. In Calendar & Agenda → Google Calendar sync → OAuth client setup, save your client ID before connecting.
 
 Google events are read from Google Calendar and edits save there directly. The agenda checks for changes while it is visible and the Google session is active. Reconnect when Google expires the session.

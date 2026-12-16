@@ -1,6 +1,6 @@
 import { dateKey, fromKey, shift } from './planner.js';
 
-export const defaultGoogleClientId = '';
+export const defaultGoogleClientId = '539669919776-g00fqacoufp96n3vimd91ibc4616ips4.apps.googleusercontent.com';
 export const googleScopes = [
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/calendar.events',
