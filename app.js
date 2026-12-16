@@ -8,6 +8,8 @@ import { calendarEvents, exportICalendar } from './calendar-export.js';
 import { convertCapture, inboxDestinations } from './inbox.js';
 import { recordGoalProgress } from './review.js';
 import { setupGoogleSync } from './google-sync.js';
+import { createDocumentIndex, graphHref, parseDocumentRoute } from './document-graph.js';
+import { documentGraphView, mountDocumentGraph } from './document-graph-view.js';
 import { actionLink, button, clamp, escape, favoriteButton, fullDate, iconButton, progressBar, shortDate } from './ui.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -40,6 +42,10 @@ let agendaRange = 'week';
 let agendaType = 'all';
 const toolDates = {};
 const journalFilters = { query: '', date: '', mode: 'all', favorites: false };
+const documentGraph = createDocumentIndex();
+const graphViewState = { visible: new Set(), selected: undefined, mode: '2d' };
+let graphController;
+let documentDialogRoute;
 const googleSync = setupGoogleSync({
   dialog, openDialog, redraw: render, notify: flash,
   agendaDates: () => tool === 'agenda' ? agendaDates(toolDates.agenda, agendaRange) : null,
@@ -430,7 +436,17 @@ function render({ refocus = true } = {}) {
   const old = document.activeElement;
   const oldIndex = old?.dataset.action ? Array.from(main.querySelectorAll('[data-action]')).indexOf(old) : -1;
   renderShell();
-  if (journalDate) {
+  if (tool !== 'graph' && graphController) {
+    graphController.destroy();
+    graphController = undefined;
+  }
+  if (tool === 'graph') {
+    if (graphController) graphController.refresh();
+    else {
+      main.innerHTML = documentGraphView();
+      graphController = mountDocumentGraph(main.firstElementChild, documentGraph, graphViewState, () => state);
+    }
+  } else if (journalDate) {
     main.innerHTML = journalView();
   } else if (tool === 'agenda') {
     const dates = agendaDates(toolDates.agenda, agendaRange);
@@ -456,6 +472,7 @@ function render({ refocus = true } = {}) {
     const current = pages[page];
     main.innerHTML = `${header(current.title, current.description, current.icon)}${page === 'goals' ? goalSpotlight() : ''}
       <div class="dashboard-head"><h2>Dashboard</h2><div class="tool-actions">
+      ${page === 'notes' ? actionLink(graphHref, 'Document Graph', 'graph') : ''}
       ${page === 'notes' ? actionLink('#notes/find', 'Search &amp; favorites', 'search') : ''}
       ${page === 'goals' ? actionLink('#week/review', 'Monthly Review', 'chart') : ''}
       ${button('edit-layout', 'Edit layout', 'edit', { kind: 'outline' })}</div></div>${cardGrid()}`;
@@ -473,18 +490,32 @@ function route(focus = false) {
   const routeName = location.hash.slice(1);
   const guidedRoute = /^notes\/guided(?:\/(\d{4}-\d{2}-\d{2})(?:\/(\d+))?)?$/.exec(routeName);
   const weekTool = /^week\/(agenda|reset|routines|review)$/.exec(routeName);
-  const notesTool = /^notes\/(find|inbox)$/.exec(routeName);
-  tool = weekTool?.[1] ?? notesTool?.[1];
+  const notesTool = /^notes\/(find|inbox|graph)$/.exec(routeName);
+  const doc = parseDocumentRoute(routeName);
+  if (documentDialogRoute && documentDialogRoute !== routeName) {
+    documentDialogRoute = undefined;
+    if (dialog.open) dialog.close();
+  }
+  tool = doc ? 'graph' : weekTool?.[1] ?? notesTool?.[1];
   if (weekTool) toolDates[tool] ??= tool === 'review' ? today() : selected;
   page = Object.hasOwn(pages, routeName) ? routeName : 'week';
   journalDate = guidedRoute ? guidedDate(guidedRoute[1] || today()) : null;
-  if (journalDate || notesTool) page = 'notes';
+  if (journalDate || notesTool || doc) page = 'notes';
   render({ refocus: false });
   if (tool === 'agenda') googleSync.refresh();
   if (focus) {
     window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
     if (guidedRoute?.[2]) $('#guided-exercise-' + guidedRoute[2])?.scrollIntoView({ block: 'start' });
+  }
+  if (doc) {
+    if (state.items[doc.kind].some(item => item.id === doc.id)) {
+      documentDialogRoute = routeName;
+      entryDialog(doc.kind, doc.id);
+    } else {
+      history.replaceState(null, '', graphHref);
+      flash('This document is no longer available.');
+    }
   }
 }
 
@@ -580,11 +611,14 @@ function entryDialog(key, id, captureId) {
       : key === 'journal' && name === 'body' ? 'Your thoughts' : undefined;
     return field(name, value, fieldLabel);
   }).join('');
+  const linkHint = key === 'notes' || key === 'journal'
+    ? '<p class="graph-editor-hint">Use <code>[[Document title]]</code> in your writing to connect documents in the graph.</p>'
+    : '';
   const title = (capture ? 'Move to ' : item ? 'Edit ' : 'New ') + card.singular;
   const submit = capture ? 'Create ' + card.singular : item ? 'Save changes' : 'Add ' + card.singular;
   const move = key === 'appointments' && item && googleSync.canCreate() ? button('google-move-local', 'Move to Google Calendar', 'calendar',
     { kind: 'outline', data: `data-id="${escape(id)}"` }) : '';
-  openDialog(title, saveForm(inputs + move + (capture ? '<p id="conversion-error" class="form-error" role="alert"></p>' : ''), submit,
+  openDialog(title, saveForm(inputs + linkHint + move + (capture ? '<p id="conversion-error" class="form-error" role="alert"></p>' : ''), submit,
     `data-form="entry" data-card="${key}" data-id="${escape(id)}" data-capture-id="${escape(captureId)}"`, Boolean(item)));
 }
 
@@ -1207,6 +1241,11 @@ main.addEventListener('pointerup', endResize);
 main.addEventListener('pointercancel', endResize);
 
 window.addEventListener('hashchange', () => route(true));
+dialog.addEventListener('close', () => {
+  if (dialog.open || !documentDialogRoute || location.hash.slice(1) !== documentDialogRoute) return;
+  documentDialogRoute = undefined;
+  history.replaceState(null, '', graphHref);
+});
 window.addEventListener('storage', (event) => {
   if (event.key !== storageKey || !event.newValue) return;
   try {

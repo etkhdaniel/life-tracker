@@ -7,6 +7,8 @@ Daybloom is a personal planner with six pages: My Week, Notes, School, Edit, Goa
 - Open Guided Journal from Notes or My Week. It maps the 365 numbered days of Chanelle Garrow’s *365 Days of Self Discovery* to January 1 through December 31, 2027. Use the date picker to jump to a prompt or revisit your answers.
 - Use Unguided Journal to write freely at any time. Existing journal entries remain there.
 - Open Search & Favorites in Notes to find guided prompts and entries from either journal. Use a star to bookmark a prompt or entry.
+- Open Document Graph in Notes to explore quick notes, unguided entries, and saved guided reflections. Type `[[Document title]]` in an entry to link it, or use Copy reference in a graph preview for a link that survives renaming. With duplicate titles, use the copied reference to choose a specific document.
+- Select a node for its preview and direct document link. Switch between 2D and 3D, add a document’s connections or more nodes to the canvas, and use Refresh graph to apply changes from your local notes. Statistics cover all indexed documents, including those outside the current view.
 - Open Weekly Reset from My Week to review unfinished to-dos, move them to next Monday, see next week’s deadlines, and save three priorities.
 - Use Calendar & Agenda for daily, weekly, and monthly views of homework, appointments, to-dos, pet care, and routines. Add appointments from the agenda or Quick add.
 - Open Calendar export from the agenda to open an individual item in Google Calendar or download selected items as an iCalendar file. On a computer, import that file in Google Calendar under Settings → Import & export.

@@ -33,6 +33,7 @@ const paths = {
   star: '<path d="m12 3 2.8 5.8 6.4.9-4.6 4.6 1 6.4-5.6-3-5.6 3 1-6.4L2.8 9.7l6.4-.9L12 3Z"/>',
   inbox: '<path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Zm0 0h5l2 3h4l2-3h5"/>',
   chart: '<path d="M4 4v16h16M9 16v-4m5 4V8m5 8V5"/>',
+  graph: '<circle cx="5" cy="7" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="14" cy="19" r="2.5"/><path d="m7.5 6.6 9-.9M6.5 9l6 8m2.4-.3 3.2-9.3"/>',
   external: '<path d="M14 4h6v6m0-6-8 8m6 1v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
 };
 export function icon(name, size = 20) {

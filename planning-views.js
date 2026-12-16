@@ -8,7 +8,7 @@ import { actionLink, button, escape, favoriteButton, fullDate, iconButton, progr
 
 export const toolNames = {
   agenda: 'Calendar & Agenda', reset: 'Weekly Reset', routines: 'Recurring Routines', find: 'Journal Search',
-  inbox: 'Quick Capture Inbox', review: 'Monthly Review',
+  inbox: 'Quick Capture Inbox', review: 'Monthly Review', graph: 'Document Graph',
 };
 
 function heading(tool, subtitle, actions = '') {
