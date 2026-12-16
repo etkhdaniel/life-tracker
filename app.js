@@ -7,6 +7,7 @@ import { backupCounts, parseBackup } from './backup.js';
 import { calendarEvents, exportICalendar } from './calendar-export.js';
 import { convertCapture, inboxDestinations } from './inbox.js';
 import { recordGoalProgress } from './review.js';
+import { setupGoogleSync } from './google-sync.js';
 import { actionLink, button, clamp, escape, favoriteButton, fullDate, iconButton, progressBar, shortDate } from './ui.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -39,6 +40,20 @@ let agendaRange = 'week';
 let agendaType = 'all';
 const toolDates = {};
 const journalFilters = { query: '', date: '', mode: 'all', favorites: false };
+const googleSync = setupGoogleSync({
+  dialog, openDialog, redraw: render, notify: flash,
+  agendaDates: () => tool === 'agenda' ? agendaDates(toolDates.agenda, agendaRange) : null,
+  onMove: id => {
+    const items = { ...state.items, appointments: state.items.appointments.filter(item => item.id !== id) };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ ...state, items }));
+      state.items = items;
+      localAvailable = true;
+    } catch {
+      throw new Error('The event was saved in Google Calendar. Daybloom could not remove the local copy. Retry to complete the move.');
+    }
+  },
+});
 
 function flash(message) {
   $('#toast').textContent = message;
@@ -418,7 +433,8 @@ function render({ refocus = true } = {}) {
   if (journalDate) {
     main.innerHTML = journalView();
   } else if (tool === 'agenda') {
-    main.innerHTML = agendaView(state, toolDates.agenda, agendaRange, agendaType);
+    const dates = agendaDates(toolDates.agenda, agendaRange);
+    main.innerHTML = agendaView(state, toolDates.agenda, agendaRange, agendaType, googleSync.view(dates));
   } else if (tool === 'reset') {
     main.innerHTML = resetView(state, toolDates.reset);
   } else if (tool === 'routines') {
@@ -464,6 +480,7 @@ function route(focus = false) {
   journalDate = guidedRoute ? guidedDate(guidedRoute[1] || today()) : null;
   if (journalDate || notesTool) page = 'notes';
   render({ refocus: false });
+  if (tool === 'agenda') googleSync.refresh();
   if (focus) {
     window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
@@ -565,7 +582,9 @@ function entryDialog(key, id, captureId) {
   }).join('');
   const title = (capture ? 'Move to ' : item ? 'Edit ' : 'New ') + card.singular;
   const submit = capture ? 'Create ' + card.singular : item ? 'Save changes' : 'Add ' + card.singular;
-  openDialog(title, saveForm(inputs + (capture ? '<p id="conversion-error" class="form-error" role="alert"></p>' : ''), submit,
+  const move = key === 'appointments' && item && googleSync.canCreate() ? button('google-move-local', 'Move to Google Calendar', 'calendar',
+    { kind: 'outline', data: `data-id="${escape(id)}"` }) : '';
+  openDialog(title, saveForm(inputs + move + (capture ? '<p id="conversion-error" class="form-error" role="alert"></p>' : ''), submit,
     `data-form="entry" data-card="${key}" data-id="${escape(id)}" data-capture-id="${escape(captureId)}"`, Boolean(item)));
 }
 
@@ -754,8 +773,36 @@ document.addEventListener('click', (event) => {
       break;
     }
     case 'entry':
+      if (card === 'appointments' && !id && googleSync.openNew(toolDates[tool] ?? selected)) break;
       entryDialog(card, id);
       break;
+    case 'google-settings':
+      googleSync.settingsDialog();
+      break;
+    case 'google-connect':
+      void googleSync.connect(control);
+      break;
+    case 'google-disconnect':
+      if (agendaType === 'google') agendaType = 'all';
+      googleSync.disconnect();
+      break;
+    case 'google-refresh':
+      googleSync.refresh();
+      break;
+    case 'google-event-open':
+      googleSync.openRemote(id);
+      break;
+    case 'google-delete':
+      googleSync.confirmDelete();
+      break;
+    case 'google-new-local':
+      entryDialog('appointments');
+      break;
+    case 'google-move-local': {
+      const item = state.items.appointments.find(entry => entry.id === id);
+      if (item) googleSync.openNew(item.date, item);
+      break;
+    }
     case 'inbox-organize':
       organizeDialog(id);
       break;
@@ -973,6 +1020,10 @@ dialog.addEventListener('change', async (event) => {
 dialog.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.dataset.form?.startsWith('google-')) {
+    void googleSync.submit(form);
+    return;
+  }
   const { card, id, captureId } = form.dataset;
   const data = new FormData(form);
   switch (form.dataset.form) {

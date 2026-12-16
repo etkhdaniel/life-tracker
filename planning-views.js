@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 import { cards, dateKey, dateLabel, fromKey } from './planner.js';
 import { agendaDates, agendaItems, agendaTypes, deadlinesFor, journalMatches, resetChecklist, resetFor, routineDone, routineOccurs, weekdays, weekBounds } from './planning.js';
 import { googleCalendarLink } from './calendar-export.js';
+import { googleEventDisplay } from './google-calendar.js';
 import { monthlyReview } from './review.js';
 import { actionLink, button, escape, favoriteButton, fullDate, iconButton, progressBar, shortDate } from './ui.js';
 
@@ -90,6 +91,14 @@ export function resetView(state, date) {
 }
 
 function agendaRow({ type, item, date, time, done }) {
+  if (type === 'google') {
+    const clock = time ? dateLabel(new Date(date + 'T' + time), { hour: 'numeric', minute: '2-digit' }) : item.allDay ? 'All day' : 'Continues';
+    return `<li class="tool-row">
+      <span class="card-icon tone-blue">${icon('calendar', 16)}</span>
+      <div class="tool-row-main"><button type="button" class="entry-title" data-action="google-event-open" data-id="${escape(item.key)}">${escape(item.title)}</button>
+      <small>${escape(item.calendarName)} · Google Calendar · ${clock}</small></div>
+    </li>`;
+  }
   const attributes = entryData(type, item.id);
   const checkbox = cards[type].check || type === 'routines';
   const clock = time ? dateLabel(new Date(date + 'T' + time), { hour: 'numeric', minute: '2-digit' }) : '';
@@ -120,9 +129,21 @@ function monthGrid(dates, buckets, anchor) {
   </div>`;
 }
 
-export function agendaView(state, date, range, type) {
+export function agendaView(state, date, range, type, google = { entries: [] }) {
   const dates = agendaDates(date, range);
   const buckets = agendaItems(state.items, dates, type);
+  if (type === 'all' || type === 'google') {
+    for (const entry of google.entries) {
+      const item = googleEventDisplay(entry);
+      if (!item) continue;
+      for (const day of dates.filter(key => key >= item.first && key <= item.last)) {
+        buckets.get(day).push({ type: 'google', item, date: day, time: day === item.first ? item.time : '' });
+      }
+    }
+    for (const bucket of buckets.values()) {
+      bucket.sort((a, b) => a.time.localeCompare(b.time) || a.item.title.localeCompare(b.item.title));
+    }
+  }
   const label = range === 'month' ? dateLabel(fromKey(date), { month: 'long', year: 'numeric' })
     : rangeLabel(dates[0], dates[dates.length - 1]);
   const populated = dates.filter(key => buckets.get(key).length);
@@ -130,14 +151,17 @@ export function agendaView(state, date, range, type) {
     ${['day', 'week', 'month'].map(value => `<button type="button" class="button outline small calendar-mode"
       data-action="agenda-range" data-range="${value}" aria-pressed="${range === value}">${value[0].toUpperCase() + value.slice(1)}</button>`).join('')}
     <select id="agenda-type" aria-label="Filter calendar by type">
-      ${Object.entries({ all: 'All entries', ...agendaTypes }).map(([key, title]) =>
+      ${Object.entries({ all: 'All entries', ...agendaTypes, ...(google.active || type === 'google' ? { google: 'Google Calendar' } : {}) }).map(([key, title]) =>
         `<option value="${key}" ${key === type ? 'selected' : ''}>${title}</option>`).join('')}
     </select>
   </div>`;
   return `<section class="tool-page">
     ${heading('agenda', 'Homework, appointments, to-dos, pet care, and routines in one place.',
+      button('google-settings', 'Google Calendar sync', 'repeat', { kind: 'outline' }) +
       button('calendar-export', 'Calendar export', 'download', { kind: 'outline' }) +
       button('entry', 'New appointment', 'plus', { kind: 'primary', data: 'data-card="appointments"' }))}
+    ${google.status ? `<div class="google-agenda-status"><p class="muted" role="status">${escape(google.status)}</p>
+      ${google.active ? button('google-refresh', 'Sync now', 'repeat', { kind: 'outline small' }) : ''}</div>` : ''}
     ${dateToolbar(date, label, 'Previous ' + range, 'Next ' + range, filters)}
     ${range === 'month' ? monthGrid(dates, buckets, date) : ''}
     <div class="agenda-lists">${populated.length ? populated.map(key => `<section class="tool-panel" aria-label="${fullDate(key)}">

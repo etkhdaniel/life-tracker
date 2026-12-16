@@ -10,6 +10,7 @@ Daybloom is a personal planner with six pages: My Week, Notes, School, Edit, Goa
 - Open Weekly Reset from My Week to review unfinished to-dos, move them to next Monday, see next week’s deadlines, and save three priorities.
 - Use Calendar & Agenda for daily, weekly, and monthly views of homework, appointments, to-dos, pet care, and routines. Add appointments from the agenda or Quick add.
 - Open Calendar export from the agenda to open an individual item in Google Calendar or download selected items as an iCalendar file. On a computer, import that file in Google Calendar under Settings → Import & export.
+- Open Google Calendar sync from Calendar & Agenda, connect your Google account, and choose the calendars to show. The agenda refreshes about once a minute while open and connected. Create and edit Google Calendar events directly from the agenda. Daybloom can move a local appointment to the selected Google calendar.
 - Use Monthly Review to see routine consistency, spending, and goal progress. Monthly goal changes use progress updates recorded after the review feature was added.
 - Use Routines to choose repeating weekdays and check off each occurrence separately.
 - Select a goal to log progress or check off its next step. Select an entry’s title to edit or delete it.
@@ -39,3 +40,11 @@ The Daybloom checks workflow runs the same suite on pushes and pull requests to 
 ## Deploy
 
 Publish the root of the `main` branch in Settings → Pages. No build step is required.
+
+## Connect Google Calendar
+
+1. In a Google Cloud project, enable the Google Calendar API and configure the Google Auth Platform consent screen. For a personal test app, add the Google account you will connect as a test user.
+2. Create a Web application OAuth client and add `https://etkhdaniel.github.io` as an authorized JavaScript origin. For local development, also register the local browser origin. The browser token flow uses the public client ID.
+3. Open Calendar & Agenda → Google Calendar sync, save the client ID, choose Connect, and approve event access and calendar-list access. Select which calendars to display and where new appointments should go.
+
+Google events are read from Google Calendar and edits save there directly. The agenda checks for changes while it is visible and the Google session is active. Reconnect when Google expires the session.
