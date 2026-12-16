@@ -102,6 +102,7 @@ export function setupGoogleSync({ dialog, openDialog, redraw, notify, agendaDate
     </form>`;
     openDialog('Google Calendar sync', `<div class="google-sync-settings">
       <p class="page-description">Events refresh automatically while this calendar is open and connected.</p>
+      <p class="page-description">Daybloom uses your calendar list and event details to show and edit your schedule. <a class="privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
       <p id="google-connection-status" role="status">${escape(message || status())}</p>
       ${active() ? connectControls() : settings.clientId
         ? button('google-connect', connection ? 'Reconnect Google Calendar' : 'Connect Google Calendar', 'calendar', { kind: 'primary', disabled: !identity })

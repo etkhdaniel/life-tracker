@@ -608,3 +608,7 @@ dialog:has(.calendar-export) { width: min(640px, calc(100% - 24px)); }
 .google-sync-form fieldset label { overflow-wrap: anywhere; }
 .google-event-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .google-agenda-status { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+
+.privacy-copy { margin-bottom: 14px; }
+.privacy-copy p { margin-top: 10px; max-width: 76ch; }
+.privacy-copy p a, .google-sync-settings .privacy-link { text-decoration: underline; text-underline-offset: 3px; }

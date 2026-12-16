@@ -116,14 +116,17 @@ export function googleCalendarApi(token, fetcher = fetch) {
 
   const eventsPath = calendarId => '/calendars/' + encodeURIComponent(calendarId) + '/events';
   const eventPath = (calendarId, eventId) => eventsPath(calendarId) + '/' + encodeURIComponent(eventId);
-  const send = { sendUpdates: 'none' };
+  const send = { sendUpdates: 'none', fields: 'id' };
 
   return {
-    listCalendars: signal => list('/users/me/calendarList', { minAccessRole: 'reader', showHidden: 'false' }, signal),
+    listCalendars: signal => list('/users/me/calendarList', {
+      minAccessRole: 'reader', showHidden: 'false', fields: 'nextPageToken,items(id,summary,summaryOverride,accessRole,primary)',
+    }, signal),
     async listEvents(calendar, dates, signal) {
       const entries = await list(eventsPath(calendar.id), {
         singleEvents: 'true', showDeleted: 'false', timeMin: bound(dates[0]), timeMax: bound(dates.at(-1), 1),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, maxResults: 250,
+        fields: 'nextPageToken,items(id,summary,description,location,start,end,etag,status,eventType,organizer(self),locked,guestsCanModify,recurringEventId,htmlLink)',
       }, signal);
       return entries.filter(entry => entry.status !== 'cancelled').map(event => ({ calendar, event }));
     },
@@ -132,13 +135,13 @@ export function googleCalendarApi(token, fetcher = fetch) {
         return await request(eventsPath(calendarId), send, { method: 'POST', body: { ...event, id } });
       } catch (error) {
         if (error.status !== 409) throw error;
-        return request(eventPath(calendarId, id));
+        return request(eventPath(calendarId, id), { fields: 'id' });
       }
     },
     updateEvent: ({ calendar, event }, body) =>
       request(eventPath(calendar.id, event.id), send, { method: 'PATCH', body, etag: event.etag }),
     deleteEvent: ({ calendar, event }) =>
-      request(eventPath(calendar.id, event.id), send, { method: 'DELETE', etag: event.etag }),
+      request(eventPath(calendar.id, event.id), { sendUpdates: 'none' }, { method: 'DELETE', etag: event.etag }),
   };
 }
 
