@@ -31,6 +31,9 @@ const paths = {
   repeat: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   star: '<path d="m12 3 2.8 5.8 6.4.9-4.6 4.6 1 6.4-5.6-3-5.6 3 1-6.4L2.8 9.7l6.4-.9L12 3Z"/>',
+  inbox: '<path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Zm0 0h5l2 3h4l2-3h5"/>',
+  chart: '<path d="M4 4v16h16M9 16v-4m5 4V8m5 8V5"/>',
+  external: '<path d="M14 4h6v6m0-6-8 8m6 1v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
 };
 export function icon(name, size = 20) {
   return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + paths[name] + '</svg>';

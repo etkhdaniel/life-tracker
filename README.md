@@ -3,12 +3,14 @@
 Daybloom is a personal planner with six pages: My Week, Notes, School, Edit, Goals, and Me. It uses plain HTML, CSS, and JavaScript.
 
 - Select a day to see its tasks, water, and meal log. The week view also shows homework, workouts, and journal entries.
-- Capture a quick note in the toolbar or use Quick add for the other entry types.
+- Use the toolbar or Quick Capture Inbox to save a thought. Open the inbox to move it into To-dos, Calendar & Agenda, or Quick notes.
 - Open Guided Journal from Notes or My Week. It maps the 365 numbered days of Chanelle Garrow’s *365 Days of Self Discovery* to January 1 through December 31, 2027. Use the date picker to jump to a prompt or revisit your answers.
 - Use Unguided Journal to write freely at any time. Existing journal entries remain there.
 - Open Search & Favorites in Notes to find guided prompts and entries from either journal. Use a star to bookmark a prompt or entry.
 - Open Weekly Reset from My Week to review unfinished to-dos, move them to next Monday, see next week’s deadlines, and save three priorities.
 - Use Calendar & Agenda for daily, weekly, and monthly views of homework, appointments, to-dos, pet care, and routines. Add appointments from the agenda or Quick add.
+- Open Calendar export from the agenda to open an individual item in Google Calendar or download selected items as an iCalendar file. On a computer, import that file in Google Calendar under Settings → Import & export.
+- Use Monthly Review to see routine consistency, spending, and goal progress. Monthly goal changes use progress updates recorded after the review feature was added.
 - Use Routines to choose repeating weekdays and check off each occurrence separately.
 - Select a goal to log progress or check off its next step. Select an entry’s title to edit or delete it.
 - Drag a card’s lower right corner or open its options to resize it. Use Edit to reorder cards or change their visibility on each dashboard.

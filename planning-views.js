@@ -1,14 +1,17 @@
 import { icon } from './icons.js';
 import { cards, dateKey, dateLabel, fromKey } from './planner.js';
 import { agendaDates, agendaItems, agendaTypes, deadlinesFor, journalMatches, resetChecklist, resetFor, routineDone, routineOccurs, weekdays, weekBounds } from './planning.js';
-import { actionLink, button, escape, favoriteButton, fullDate, iconButton, shortDate } from './ui.js';
+import { googleCalendarLink } from './calendar-export.js';
+import { monthlyReview } from './review.js';
+import { actionLink, button, escape, favoriteButton, fullDate, iconButton, progressBar, shortDate } from './ui.js';
 
 export const toolNames = {
   agenda: 'Calendar & Agenda', reset: 'Weekly Reset', routines: 'Recurring Routines', find: 'Journal Search',
+  inbox: 'Quick Capture Inbox', review: 'Monthly Review',
 };
 
 function heading(tool, subtitle, actions = '') {
-  const fromNotes = tool === 'find';
+  const fromNotes = tool === 'find' || tool === 'inbox';
   return `<div class="tool-heading">
     <div><a class="journal-back" href="${fromNotes ? '#notes' : '#week'}">${icon('left', 15)} ${fromNotes ? 'Notes' : 'My Week'}</a>
       <h1>${toolNames[tool]}</h1><p class="page-description">${subtitle}</p></div>
@@ -133,12 +136,105 @@ export function agendaView(state, date, range, type) {
   </div>`;
   return `<section class="tool-page">
     ${heading('agenda', 'Homework, appointments, to-dos, pet care, and routines in one place.',
+      button('calendar-export', 'Calendar export', 'download', { kind: 'outline' }) +
       button('entry', 'New appointment', 'plus', { kind: 'primary', data: 'data-card="appointments"' }))}
     ${dateToolbar(date, label, 'Previous ' + range, 'Next ' + range, filters)}
     ${range === 'month' ? monthGrid(dates, buckets, date) : ''}
     <div class="agenda-lists">${populated.length ? populated.map(key => `<section class="tool-panel" aria-label="${fullDate(key)}">
       <h2>${fullDate(key)}</h2><ul class="tool-list">${buckets.get(key).map(agendaRow).join('')}</ul>
     </section>`).join('') : '<div class="tool-panel"><p class="empty">Nothing scheduled for this view.</p></div>'}</div>
+  </section>`;
+}
+
+export function calendarExportView(events) {
+  return `<form class="calendar-export" data-form="calendar-export">
+    <p class="page-description">Open one event in Google Calendar, or select several to download a calendar file.</p>
+    <div class="export-selection">
+      <label class="check-label"><input type="checkbox" id="calendar-select-all"> Select all</label>
+      <span class="muted" id="calendar-selection-count" role="status">0 selected</span>
+    </div>
+    <ul class="tool-list calendar-export-list">${events.map(event => {
+      const time = event.time ? dateLabel(new Date(event.date + 'T' + event.time), { hour: 'numeric', minute: '2-digit' }) : 'All day';
+      return `<li class="tool-row">
+        <label class="calendar-export-item"><input type="checkbox" name="events" value="${escape(event.id)}">
+          <span><strong>${escape(event.title)}</strong><small>${escape(event.kind)} · ${shortDate(event.date)} · ${time}</small></span>
+        </label>
+        <a class="button outline small" href="${escape(googleCalendarLink(event))}" target="_blank" rel="noopener noreferrer"
+          aria-label="Add ${escape(event.title)} to Google Calendar">${icon('external', 14)} Google Calendar</a>
+      </li>`;
+    }).join('')}</ul>
+    <div class="dialog-foot backup-actions">
+      <a class="button outline" href="https://support.google.com/calendar/answer/37118" target="_blank" rel="noopener noreferrer">Google Calendar import help</a>
+      <button class="button primary" type="submit" disabled>${icon('download', 16)} Download .ics</button>
+    </div>
+  </form>`;
+}
+
+export function inboxView(state) {
+  const entries = state.items.inbox;
+  return `<section class="tool-page">
+    ${heading('inbox', 'Capture an idea now and decide where it belongs later.')}
+    <section class="tool-panel inbox-capture-panel" aria-labelledby="inbox-capture">
+      <h2 id="inbox-capture">Capture a thought</h2>
+      <form id="inbox-capture-form" class="inbox-capture-form">
+        <input name="thought" type="text" aria-label="Thought to capture" maxlength="90" placeholder="What’s on your mind?" required>
+        <button class="button primary" type="submit">${icon('plus', 16)} Add to inbox</button>
+      </form>
+    </section>
+    <section class="tool-panel inbox-panel" aria-labelledby="inbox-entries">
+      <div class="tool-panel-heading"><h2 id="inbox-entries">To sort</h2><span class="muted">${entries.length} ${entries.length === 1 ? 'item' : 'items'}</span></div>
+      ${entries.length ? `<ul class="tool-list">${entries.map(item => `<li class="tool-row">
+        <div class="tool-row-main">
+          ${itemButton('inbox', item)}
+          <small>${fullDate(item.date)}</small>
+          ${item.body ? `<p class="entry-preview">${escape(item.body)}</p>` : ''}
+        </div>
+        ${button('inbox-organize', 'Organize', 'arrow', { kind: 'outline small', data: entryData('inbox', item.id) })}
+      </li>`).join('')}</ul>` : '<p class="empty">Everything is sorted.</p>'}
+    </section>
+  </section>`;
+}
+
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const quantity = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+export function monthlyReviewView(state, date) {
+  const today = dateKey();
+  const { dates, routines, routineTotals, goals, money } = monthlyReview(state, date, today);
+  const label = dateLabel(fromKey(date), { month: 'long', year: 'numeric' });
+  const isCurrent = date.slice(0, 7) === today.slice(0, 7);
+  return `<section class="tool-page">
+    ${heading('review', 'See how your routines, goals, and spending are going this month.')}
+    ${dateToolbar(date, label, 'Previous month', 'Next month')}
+    ${isCurrent ? `<p class="muted review-period">Month to date through ${shortDate(dates.at(-1))}</p>` : ''}
+    <div class="review-grid">
+      <section class="tool-panel review-routines" aria-labelledby="review-routines">
+        <h2 id="review-routines">Routine consistency</h2>
+        ${routineTotals.scheduled ? `<p class="review-stat"><strong>${routineTotals.completed} / ${routineTotals.scheduled}</strong> occurrences complete</p>
+          <ul class="tool-list">${routines.map(item => `<li class="review-bar-row">
+            <div><strong>${escape(item.title)}</strong><span>${item.completed} / ${item.scheduled}</span></div>
+            ${progressBar(item.completed, item.scheduled, item.title + ' completion')}
+          </li>`).join('')}</ul>` : '<p class="empty">No routine occurrences to review for this month.</p>'}
+      </section>
+      <section class="tool-panel review-money" aria-labelledby="review-money">
+        <h2 id="review-money">Spending</h2>
+        <dl class="review-amounts">
+          <div><dt>Income</dt><dd>${dollars.format(money.income)}</dd></div>
+          <div><dt>Expenses</dt><dd>${dollars.format(money.expenses)}</dd></div>
+          <div><dt>Net</dt><dd>${dollars.format(money.net)}</dd></div>
+        </dl>
+        <p class="muted">${money.transactionCount} recorded ${money.transactionCount === 1 ? 'transaction' : 'transactions'}</p>
+      </section>
+      <section class="tool-panel review-goals" aria-labelledby="review-goals">
+        <div class="tool-panel-heading"><h2 id="review-goals">Goal progress</h2>${actionLink('#goals', 'Open goals', 'arrow', 'outline small')}</div>
+        ${goals.length ? `<ul class="tool-list">${goals.map(goal => `<li class="review-bar-row">
+          <div><strong>${escape(goal.title)}</strong><span>${quantity.format(goal.current)} / ${quantity.format(goal.target)} ${escape(goal.unit)} now</span></div>
+          ${progressBar(goal.current, goal.target, goal.title + ' progress')}
+          <p class="muted">${goal.updates ? (goal.change > 0 ? '+' : '') + quantity.format(goal.change) + ' ' + escape(goal.unit) + ' logged this month'
+            : 'No progress logged this month.'}</p>
+        </li>`).join('')}</ul>` : '<p class="empty">No goals to review for this month.</p>'}
+      </section>
+    </div>
   </section>`;
 }
 

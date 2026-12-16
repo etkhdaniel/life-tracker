@@ -48,6 +48,11 @@ function checkItem(item, type) {
     requireValid(Array.isArray(item.completedDates) && item.completedDates.every(isCalendarDate), 'routine completions');
     clean.completedDates = [...new Set(item.completedDates)];
   }
+  if (type === 'goals' && item.progressHistory !== undefined) {
+    clean.progressHistory = restoreMap(item.progressHistory, (key, change) =>
+      isCalendarDate(key) && isRecord(change) && isNumber(change.previous) &&
+      change.previous >= 0 && isNumber(change.current) && change.current >= 0, 'goal progress history');
+  }
   return clean;
 }
 

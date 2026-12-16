@@ -8,7 +8,7 @@ export const pages = {
 };
 
 export const cards = {
-  todos: { title: 'To-dos', icon: 'todo', color: 'lilac', add: 'Add a task', singular: 'task', empty: 'No tasks for this day.', fields: ['title', 'date', 'priority'], check: true },
+  todos: { title: 'To-dos', icon: 'todo', color: 'lilac', add: 'Add a task', singular: 'task', empty: 'No tasks for this day.', fields: ['title', 'date', 'priority', 'body'], check: true },
   water: { title: 'Water tracker', icon: 'water', color: 'blue' },
   homework: { title: 'Homework', icon: 'school', color: 'peach', add: 'Add homework', singular: 'assignment', empty: 'No assignments to show.', fields: ['title', 'course', 'date'], check: true },
   meals: { title: 'Food log', icon: 'meal', color: 'mint', add: 'Log a meal', singular: 'meal', empty: 'No meals logged for this day.', fields: ['title', 'meal', 'date'] },
@@ -24,6 +24,7 @@ export const cards = {
   pet: { title: 'Pet care', icon: 'paw', color: 'peach', add: 'Add a care task', singular: 'care task', empty: 'Add feeding, walks, or vet reminders.', fields: ['title', 'pet', 'date'], check: true },
   routines: { title: 'Routines', icon: 'repeat', color: 'mint', add: 'Add a routine', singular: 'routine', fields: ['title', 'routineCategory', 'date', 'endDate', 'weekdays'] },
   appointments: { title: 'Appointments', icon: 'calendar', color: 'pink', add: 'New appointment', singular: 'appointment', fields: ['title', 'date', 'time', 'body'] },
+  inbox: { title: 'Quick Capture Inbox', icon: 'inbox', color: 'lilac', add: 'Capture a thought', singular: 'inbox item', fields: ['title', 'body'] },
   profile: { title: 'My profile', icon: 'user', color: 'lilac' },
 };
 
@@ -70,6 +71,7 @@ const starterEntries = {
   pet: [{ title: 'Refill water bowl', pet: 'My pet' }],
   routines: [],
   appointments: [],
+  inbox: [],
 };
 
 export function initialState() {
